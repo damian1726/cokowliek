@@ -37,6 +37,44 @@
 <body>
     <canvas id="c"></canvas>
     <canvas id="h"></canvas>
+
+    <style>
+      #pauseUI{display:none;position:fixed;inset:0;z-index:20;background:rgba(5,3,18,.88);color:#f5efff;font: bold 16px "Trebuchet MS",Arial,sans-serif;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+      #pauseUI.open{display:flex}
+      #pauseUI .panel{width:min(440px,94vw);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#261d46,#0c091e);border:2px solid #9b7bea;border-radius:14px;padding:20px;box-shadow:0 0 28px #7547d8;text-align:center}
+      #pauseUI h2{color:#fde047;margin:0 0 16px;font-size:26px}
+      #pauseUI button{display:block;width:100%;margin:9px 0;padding:12px;border:1px solid #9b7bea;border-radius:8px;background:#30235a;color:white;font-weight:bold;font-size:16px}
+      #pauseUI button:active{background:#6545a0}
+      #pauseUI .setting{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;text-align:left;font-size:14px}
+      #pauseUI input[type=range]{width:48%;accent-color:#b69cff}
+      #pauseUI input[type=color]{width:54px;height:36px;border:0;background:transparent}
+      #pauseUI .hint{font-size:12px;color:#c4b5fd;margin-top:12px}
+    </style>
+    <div id="pauseUI" aria-hidden="true">
+      <div class="panel">
+        <h2 id="pauseTitle">PAUZA</h2>
+        <div id="pauseHome">
+          <button data-action="resume">Wznów grę</button>
+          <button data-action="custom">Wygląd postaci</button>
+          <button data-action="settings">Ustawienia</button>
+        </div>
+        <div id="pauseCustom" hidden>
+          <div class="setting"><span>Kaptur</span><input type="color" data-style="hood"></div>
+          <div class="setting"><span>Ubranie</span><input type="color" data-style="clothes"></div>
+          <div class="setting"><span>Spodnie</span><input type="color" data-style="pants"></div>
+          <div class="setting"><span>Buty</span><input type="color" data-style="shoes"></div>
+          <button data-action="home">Wróć</button>
+        </div>
+        <div id="pauseSettings" hidden>
+          <div class="setting"><span>Jasność gry</span><input type="range" min="50" max="150" value="100" data-setting="brightness"></div>
+          <div class="setting"><span>Głośność muzyki</span><input type="range" min="0" max="100" value="70" data-setting="music"></div>
+          <div class="setting"><span>Efekty dźwiękowe</span><input type="range" min="0" max="100" value="80" data-setting="sfx"></div>
+          <p class="hint" id="audioNote">Poziomy głośności zostaną zapamiętane. Gra nie ma obecnie podłączonego systemu audio.</p>
+          <button data-action="home">Wróć</button>
+        </div>
+        <div class="hint">ESC — wznów / zatrzymaj grę</div>
+      </div>
+    </div>
     <script>
         const T=16,
         cv=document.getElementById('c'),
@@ -568,6 +606,23 @@
             ICON[n](g,a);
             g.restore()
         }
+        const PLAYER_STYLE={hood:'#4a9a5c',clothes:'#3f8a52',pants:'#3d3a46',shoes:'#6b4426'};
+        const GAME_SETTINGS={brightness:100,music:70,sfx:80};
+        let pausePage='home';
+        const pauseUI=document.getElementById('pauseUI');
+        function saveGameOptions(){try{localStorage.setItem('labiryntStyle',JSON.stringify(PLAYER_STYLE));localStorage.setItem('labiryntSettings',JSON.stringify(GAME_SETTINGS))}catch(e){}}
+        function loadGameOptions(){try{Object.assign(PLAYER_STYLE,JSON.parse(localStorage.getItem('labiryntStyle')||'{}'));Object.assign(GAME_SETTINGS,JSON.parse(localStorage.getItem('labiryntSettings')||'{}'))}catch(e){}}
+        function applyBrightness(){const v=GAME_SETTINGS.brightness/100;cv.style.filter='brightness('+v+')';hc.style.filter='brightness('+v+')'}
+        function showPausePage(page){pausePage=page;document.getElementById('pauseHome').hidden=page!=='home';document.getElementById('pauseCustom').hidden=page!=='custom';document.getElementById('pauseSettings').hidden=page!=='settings';document.getElementById('pauseTitle').textContent=page==='custom'?'WYGLĄD POSTACI':page==='settings'?'USTAWIENIA':'PAUZA';}
+        function openPause(){paused=true;K={};pauseUI.classList.add('open');pauseUI.setAttribute('aria-hidden','false');showPausePage('home')}
+        function closePause(){paused=false;K={};pauseUI.classList.remove('open');pauseUI.setAttribute('aria-hidden','true')}
+        loadGameOptions();
+        document.querySelectorAll('[data-style]').forEach(el=>el.value=PLAYER_STYLE[el.dataset.style]);
+        document.querySelectorAll('[data-setting]').forEach(el=>el.value=GAME_SETTINGS[el.dataset.setting]);
+        applyBrightness();
+        pauseUI.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const a=b.dataset.action;if(a==='resume')closePause();else if(a==='custom'||a==='settings')showPausePage(a);else if(a==='home')showPausePage('home')});
+        pauseUI.addEventListener('input',e=>{const el=e.target;if(el.dataset.style){PLAYER_STYLE[el.dataset.style]=el.value;saveGameOptions()}if(el.dataset.setting){GAME_SETTINGS[el.dataset.setting]=Number(el.value);if(el.dataset.setting==='brightness')applyBrightness();saveGameOptions()}});
+
         function dHero(g,px,py,face,fr,mvg) {
             const s=mvg?Math.sin(fr*2.3):0,
             bob=mvg?Math.abs(Math.cos(fr*2.3))*-.7:0,
@@ -597,13 +652,13 @@
             };
             const G2=(x0,y0,x1,y1,a,b)=>LG(g,x0,y0,x1,y1,[a,b]);
             const boot=(a,b)=> {
-                g.fillStyle=G2(0,b-3,0,b+1,'#6b4426','#2e1c0e');
+                g.fillStyle=G2(0,b-3,0,b+1,PLAYER_STYLE.shoes,PLAYER_STYLE.shoes);
                 g.strokeStyle=OL;
                 g.lineWidth=.6;
                 RR(g,a-1.9,b-3.4,side?5.2:3.8,4,1.2);
                 g.fill();
                 g.stroke();
-                g.fillStyle='#4a2f18';
+                g.fillStyle=PLAYER_STYLE.shoes;
                 g.fillRect(a-1.9,b-3.4,side?3.6:3.8,.9)
             };
             const f1=side?[-.8+s*2.8,
@@ -612,12 +667,12 @@
             f2=side?[.8-s*2.8,
             4.9-Math.max(0,s)*1.2]:[1.9,
             5-Math.max(0,-s)*1.6];
-            limb(side?-.5:-1.9,-3.4,f1[0],f1[1]-3,3.1,'#3d3a46');
-            limb(side?.5:1.9,-3.4,f2[0],f2[1]-3,3.1,'#3d3a46');
+            limb(side?-.5:-1.9,-3.4,f1[0],f1[1]-3,3.1,PLAYER_STYLE.pants);
+            limb(side?.5:1.9,-3.4,f2[0],f2[1]-3,3.1,PLAYER_STYLE.pants);
             boot(f1[0],f1[1]+1.2);
             boot(f2[0],f2[1]+1.2);
             if(!back) {
-                g.fillStyle=G2(0,-13,0,2,'#3f8a52','#1c4429');
+                g.fillStyle=G2(0,-13,0,2,PLAYER_STYLE.clothes,PLAYER_STYLE.clothes);
                 g.strokeStyle=OL;
                 g.lineWidth=.6;
                 g.beginPath();
@@ -668,7 +723,7 @@
                 g.fillStyle='rgba(255,255,255,.12)';
                 g.fillRect(-tw+.6,-12,1.4,6)
             }
-            g.fillStyle='#2e1c0e';
+            g.fillStyle=PLAYER_STYLE.shoes;
             g.fillRect(-tw+.4,-5.6,tw*2-.8,1.6);
             g.fillStyle='#e8b830';
             g.fillRect(-1,-5.7,2,1.8);
@@ -685,7 +740,7 @@
                 g.stroke()
             }
             if(back) {
-                g.fillStyle=G2(0,-13,0,2,'#3f8a52','#1c4429');
+                g.fillStyle=G2(0,-13,0,2,PLAYER_STYLE.clothes,PLAYER_STYLE.clothes);
                 g.strokeStyle=OL;
                 g.lineWidth=.7;
                 g.beginPath();
@@ -719,9 +774,9 @@
             }
             const sw2=s*1.6;
             if(side) {
-                limb(0,-12,sw2*1.5,-6.4,2.6,'#3b7a4a');
-                limb(sw2*.8,-9.4,sw2*1.5,-6.4,2.8,'#6b4426');
-                g.fillStyle='#4a2f18';
+                limb(0,-12,sw2*1.5,-6.4,2.6,PLAYER_STYLE.clothes);
+                limb(sw2*.8,-9.4,sw2*1.5,-6.4,2.8,PLAYER_STYLE.shoes);
+                g.fillStyle=PLAYER_STYLE.shoes;
                 g.strokeStyle=OL;
                 g.lineWidth=.4;
                 g.beginPath();
@@ -730,11 +785,11 @@
                 g.stroke()
             }
             else if(!back) {
-                limb(-tw-.3,-12,-tw-.9,-6.2+sw2,2.6,'#3b7a4a');
-                limb(-tw-.7,-9.2+sw2*.6,-tw-.9,-6.2+sw2,2.8,'#6b4426');
-                limb(tw+.3,-12,tw+.9,-6.2-sw2,2.6,'#3b7a4a');
-                limb(tw+.7,-9.2-sw2*.6,tw+.9,-6.2-sw2,2.8,'#6b4426');
-                g.fillStyle='#4a2f18';
+                limb(-tw-.3,-12,-tw-.9,-6.2+sw2,2.6,PLAYER_STYLE.clothes);
+                limb(-tw-.7,-9.2+sw2*.6,-tw-.9,-6.2+sw2,2.8,PLAYER_STYLE.shoes);
+                limb(tw+.3,-12,tw+.9,-6.2-sw2,2.6,PLAYER_STYLE.clothes);
+                limb(tw+.7,-9.2-sw2*.6,tw+.9,-6.2-sw2,2.8,PLAYER_STYLE.shoes);
+                g.fillStyle=PLAYER_STYLE.shoes;
                 g.strokeStyle=OL;
                 g.lineWidth=.4;
                 g.beginPath();
@@ -747,10 +802,10 @@
                 g.stroke()
             }
             else {
-                limb(-tw-.3,-12,-tw-.9,-6.4+sw2,2.6,'#3b7a4a');
-                limb(tw+.3,-12,tw+.9,-6.4-sw2,2.6,'#3b7a4a')
+                limb(-tw-.3,-12,-tw-.9,-6.4+sw2,2.6,PLAYER_STYLE.clothes);
+                limb(tw+.3,-12,tw+.9,-6.4-sw2,2.6,PLAYER_STYLE.clothes)
             }
-            g.fillStyle=G2(0,-14,0,-11,'#a06a3c','#6b4426');
+            g.fillStyle=G2(0,-14,0,-11,'#a06a3c',PLAYER_STYLE.shoes);
             g.strokeStyle=OL;
             g.lineWidth=.5;
             if(side) {
@@ -771,7 +826,7 @@
             }
             g.fillStyle=skD;
             g.fillRect(-1.3,-14.4,2.6,2);
-            g.fillStyle=G2(0,-14,0,-12,'#4a9a5c','#2a6a3c');
+            g.fillStyle=G2(0,-14,0,-12,PLAYER_STYLE.hood,PLAYER_STYLE.hood);
             g.strokeStyle=OL;
             g.lineWidth=.6;
             g.beginPath();
@@ -779,7 +834,7 @@
             g.fill();
             g.stroke();
             const hood=cx=> {
-                g.fillStyle=G2(0,-22,0,-13,'#4a9a5c','#245a34');
+                g.fillStyle=G2(0,-22,0,-13,PLAYER_STYLE.hood,PLAYER_STYLE.hood);
                 g.strokeStyle=OL;
                 g.lineWidth=.7;
                 g.beginPath();
@@ -846,7 +901,7 @@
                 g.moveTo(-.8,-13.6);
                 g.quadraticCurveTo(0,-13.1,.8,-13.6);
                 g.stroke();
-                g.strokeStyle='#245a34';
+                g.strokeStyle=PLAYER_STYLE.hood;
                 g.lineWidth=1.3;
                 g.beginPath();
                 g.ellipse(0,-16,3.1,3.6,0,Math.PI*1.02,Math.PI*1.98);
@@ -891,7 +946,7 @@
                 g.moveTo(3.1,-13.9);
                 g.lineTo(3.9,-14.1);
                 g.stroke();
-                g.strokeStyle='#245a34';
+                g.strokeStyle=PLAYER_STYLE.hood;
                 g.lineWidth=1.3;
                 g.beginPath();
                 g.moveTo(-.4,-19.4);
@@ -2873,7 +2928,7 @@
             bloom();
             lights(now);
             hud(now);
-            if(paused)ov('PAUZA',['ESC = wznów','WASD ruch, SPACJA miecz, 2 tarcza, 3 mikstura, 4 bomba']);
+
             if(state=='over')ov('KONIEC GRY',['Poziom '+(lvl+1)+', monety: '+coins,'Enter = ponów poziom   N = nowa gra']);
             if(state=='next')ov('POZIOM UKOŃCZONY!',['Pokonani wrogowie: '+kills+'   Monety: '+coins,'Enter = następny poziom']);
             if(state=='win')ov('WYGRAŁEŚ!',['Uciekłeś ze wszystkich lochów! Monety: '+coins,'Pokonani wrogowie: '+totalKills+'   Skrzynie: '+chestsOpened,'Czas: '+Math.floor(playTime/60)+' min '+String(Math.floor(playTime%60)).padStart(2,'0')+' s','Enter = zagraj ponownie'])
@@ -2888,9 +2943,10 @@
             else if(state=='next')load(lvl+1)
         }
         addEventListener('keydown',e=> {
-            const k=e.key.toLowerCase();K[k]=true;if(k=='escape'&&state=='play') {
-                paused=!paused
-            }
+            const k=e.key.toLowerCase();
+            if(k==='escape'&&state==='play'){e.preventDefault();paused?closePause():openPause();return}
+            if(paused)return;
+            K[k]=true;
             if(k==' '||k=='1'||k=='j') {
                 state=='play'?swing():go()
             }
@@ -2900,7 +2956,7 @@
         }
         );
         addEventListener('keyup',e=>K[e.key.toLowerCase()]=false);
-        cv.addEventListener('click',()=>state=='play'?swing():go());
+        cv.addEventListener('click',()=>{if(paused)return;state=='play'?swing():go()});
         addEventListener('resize',fit);
         function loop(t) {
             requestAnimationFrame(loop);
