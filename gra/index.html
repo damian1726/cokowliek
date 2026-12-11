@@ -37,7 +37,109 @@
 <body>
     <canvas id="c"></canvas>
     <canvas id="h"></canvas>
+<style>
+#pauseUI {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(5, 3, 18, .90);
+  color: white;
+  align-items: center;
+  justify-content: center;
+  font-family: Arial, sans-serif;
+  padding: 15px;
+}
+#pauseUI.open { display: flex; }
+#pauseUI .panel {
+  width: min(400px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: linear-gradient(145deg, #302052, #100b20);
+  border: 2px solid #9b7bea;
+  border-radius: 15px;
+  padding: 22px;
+  box-shadow: 0 0 25px #7547d8;
+  text-align: center;
+}
+#pauseUI h2 { color: #e5c7ff; }
+#pauseUI button {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 13px;
+  border: 1px solid #a78bfa;
+  border-radius: 8px;
+  background: #49316f;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+#pauseUI button:hover { background: #68479b; }
+#pauseUI .setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+#pauseUI input[type="range"] { width: 48%; }
+#pauseUI input[type="color"] {
+  width: 55px;
+  height: 35px;
+}
+#pauseUI [hidden] { display: none !important; }
+</style>
 
+<div id="pauseUI">
+  <div class="panel">
+    <h2 id="pauseTitle">PAUZA</h2>
+
+    <div id="pauseHome">
+      <button data-action="resume">Wznów grę</button>
+      <button data-action="custom">Zmień wygląd postaci</button>
+      <button data-action="settings">Ustawienia</button>
+    </div>
+
+    <div id="pauseCustom" hidden>
+      <div class="setting">
+        <span>Kaptur</span>
+        <input type="color" data-style="hood" value="#4a9a5c">
+      </div>
+      <div class="setting">
+        <span>Ubranie</span>
+        <input type="color" data-style="clothes" value="#3f8a52">
+      </div>
+      <div class="setting">
+        <span>Spodnie</span>
+        <input type="color" data-style="pants" value="#3d3a46">
+      </div>
+      <div class="setting">
+        <span>Buty</span>
+        <input type="color" data-style="shoes" value="#6b4426">
+      </div>
+      <button data-action="home">Wróć</button>
+    </div>
+
+    <div id="pauseSettings" hidden>
+      <div class="setting">
+        <span>Jasność</span>
+        <input type="range" min="50" max="150" value="100" data-setting="brightness">
+      </div>
+      <div class="setting">
+        <span>Muzyka</span>
+        <input type="range" min="0" max="100" value="70" data-setting="music">
+      </div>
+      <div class="setting">
+        <span>Efekty dźwiękowe</span>
+        <input type="range" min="0" max="100" value="80" data-setting="sfx">
+      </div>
+      <button data-action="home">Wróć</button>
+    </div>
+
+    <p>ESC — wznów grę</p>
+  </div>
+</div>
     <style>
       #pauseUI{display:none;position:fixed;inset:0;z-index:20;background:rgba(5,3,18,.88);color:#f5efff;font: bold 16px "Trebuchet MS",Arial,sans-serif;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
       #pauseUI.open{display:flex}
@@ -2942,7 +3044,48 @@
             }
             else if(state=='next')load(lvl+1)
         }
-        addEventListener('keydown',e=> {
+        addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+
+  if (k === 'escape' && state === 'play') {
+    e.preventDefault();
+
+    if (paused) {
+      closePause();
+    } else {
+      openPause();
+    }
+
+    return;
+  }
+
+  if (paused) return;
+
+  K[k] = true;
+
+  if (k === ' ' || k === '1' || k === 'j') {
+    state === 'play' ? swing() : go();
+  }
+  else if (k === 'enter') go();
+
+  if (k === '3' || k === 'h') usePotion();
+  if (k === '4' || k === 'b') useBomb();
+  if (k === 'n' && state === 'over') newGame();
+
+  if (k === 'f') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  if (k.startsWith('arrow') || k === ' ') {
+    e.preventDefault();
+  }
+});
+
+addEventListener('keyup', e => {
+  K[e.key.toLowerCase()] = false;
+});
             const k=e.key.toLowerCase();
             if(k==='escape'&&state==='play'){e.preventDefault();paused?closePause():openPause();return}
             if(paused)return;
